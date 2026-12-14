@@ -1,0 +1,86 @@
+@startuml TurbineH_arquitectura
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowFontSize 11
+skinparam ArrowColor #475569
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam nodesep 45
+skinparam ranksep 55
+
+skinparam component {
+  BackgroundColor #EFF6FF
+  BorderColor #334155
+}
+skinparam database {
+  BackgroundColor #FEF3C7
+  BorderColor #92400E
+}
+
+title TurbineH - Arquitectura de componentes
+
+' --- CAPA DE PRESENTACIÓN ---
+actor "Usuario interno\n(Lector / Admin / Superadmin)" as USUARIO
+component "Interfaz web\n(Navegador, móvil o PC)" as WEB #DBEAFE
+
+' --- CAPA DE LÓGICA DE NEGOCIO (BACKEND MODULAR) ---
+component "Backend modular de TurbineH" as APP #F8FAFC {
+  component "Acceso y usuarios\nSesiones, roles y permisos" as ACCESO #DBEAFE
+  component "Gestión administrativa\nClientes, suscripciones e informes" as GESTION #DCFCE7
+  component "Facturación y cobros\nFacturas, PDF y conciliación" as FACTURACION #FCE7F3
+  component "Comunicaciones\nAvisos e incidencias" as COMUNICACIONES #EDE9FE
+
+  ' Forzamos el orden horizontal limpio de izquierda a derecha
+  ACCESO -[hidden]right-> GESTION
+  GESTION -right-> FACTURACION : IConsultaDeudas\n(API interna)
+  FACTURACION -right-> COMUNICACIONES : IComunicaciones\n(Llamada interna)
+}
+
+' --- PROCESAMIENTO ASÍNCRONO Y DATOS ---
+component "Procesamiento en segundo plano\n(Planificador y trabajador)" as TRABAJADOR #CFFAFE
+database "Base de datos de TurbineH\nDatos, auditoría, PDF y trabajos" as BD
+
+' --- SISTEMAS EXTERNOS ---
+component "Stripe\n(Fuente de movimientos)" as STRIPE <<externo>> #F1F5F9
+component "Proveedor de correo" as CORREO <<externo>> #F1F5F9
+actor "Cliente externo\n(Recibe comunicaciones)" as CLIENTE
+
+' --- CONEXIONES PRINCIPALES ---
+USUARIO -down-> WEB : 1. IInteraccionWeb\nHTML / HTTPS
+
+WEB -down-> ACCESO : 2. IAcceso\nHTTPS / JSON
+WEB -down-> GESTION : 3a. IGestion\nHTTPS / JSON
+WEB -down-> FACTURACION : 3b. IFacturacion\nHTTPS / JSON
+WEB -down-> COMUNICACIONES : 3c. IComunicaciones\nHTTPS / JSON
+
+' --- CONEXIONES INFERIORES ---
+TRABAJADOR ..> APP : IGestion / IFacturacion / IComunicaciones\n(Despacho en segundo plano)
+TRABAJADOR -down-> BD : ColaPersistente\nSQL (reservar, confirmar, reintentar)
+
+APP -down-> BD : IPersistencia / AlmacenDocumentos\nSQL transaccional (datos y PDF)
+
+FACTURACION -down-> STRIPE : PasarelaPagos\nHTTPS / API Stripe
+COMUNICACIONES -down-> CORREO : ProveedorCorreo\nHTTPS (envío y estado)
+CORREO -down-> CLIENTE : IEntregaCorreo\nEmail (facturas y avisos)
+
+' --- NOTAS BREVES Y LIMPIAS ---
+note right of WEB
+  La web concentra las funciones del empleado.
+  El cliente externo solo recibe correos.
+end note
+
+note bottom of BD
+  • Emisión y envío en una misma transacción.
+  • PDF inmutable (SHA-256) y auditoría append-only.
+  • Cada operación valida sesión y rol vía IAcceso.
+end note
+
+legend bottom
+  <b>Flujo:</b> 1. Entrar por web → 2. Autenticar → 3a/3b/3c. Ejecutar función.
+  <b>Línea continua:</b> invocación síncrona (el retorno usa la misma interfaz).
+  <b>Línea discontinua:</b> dependencia / ejecución asíncrona en segundo plano.
+endlegend
+@enduml

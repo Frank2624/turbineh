@@ -1,0 +1,13 @@
+@startuml
+title TurbineH - Resolver revisión anual de un cliente
+
+actor Administrador as Admin
+participant "Cliente" as Cliente
+participant "RevisionAnual" as Revision
+
+Admin -> Admin: consultarCliente(cliente: Cliente)
+Admin --> Cliente: <<lectura>>
+Cliente --> Admin: cliente
+Admin -> Revision: resolver(actor: Admin, motivo: String)
+Revision --> Admin: void
+@enduml

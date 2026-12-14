@@ -1,0 +1,32 @@
+@startuml
+title CU-10: Generar factura manual (Puntual)
+autonumber
+
+actor "Administrador / Lector (persona)" as persona
+participant ":Lector" as lector
+participant ":Factura" as factura
+participant ":Documento" as doc
+
+persona -> lector : consultarCliente(Cliente)
+activate lector
+lector --> persona : Cliente
+
+persona -> lector : crearFacturaManual(Factura)
+lector --> factura ** : crear Factura (tipo PUNTUAL)
+activate factura
+factura -> factura : calcular()
+
+alt #LightGreen Dentro de política
+    factura -> factura : generarPdfEstandar()
+    factura --> doc ** : crear Documento
+    factura -> factura : enviarPorEmail()
+    factura -> factura : actualizarEstadoCobro()
+    factura --> lector : factura emitida y enviada
+else #Pink Fuera de política (extensión 3a)
+    factura --> lector : factura retenida, envío bloqueado
+end
+deactivate factura
+
+lector --> persona : resultado de la factura
+deactivate lector
+@enduml
